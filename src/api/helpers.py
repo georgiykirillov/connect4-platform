@@ -16,12 +16,16 @@ from db.db import GameRecord, User
 from engine.game import Game
 
 
-async def load_user(db: AsyncSession, username: str | None) -> UserOut | None:
+async def load_user(db: AsyncSession, username: str | None) -> User | None:
     if username is None:
         return None
     user = await db.scalar(select(User).where(User.username == username.lower()))
     if user is None:
         return None
+    return user
+
+
+def get_user(user: User) -> UserOut | None:
     return UserOut(username=user.username)
 
 
@@ -29,15 +33,6 @@ def get_player(username: str | None) -> PlayerOut | None:
     if username is None:
         return None
     return PlayerOut(username=username)
-
-
-async def load_player(db: AsyncSession, username: str | None) -> PlayerOut | None:
-    if username is None:
-        return None
-    user = await db.scalar(select(User).where(User.username == username.lower()))
-    if user is None:
-        return None
-    return PlayerOut(username=user.username)
 
 
 def get_settings(record: GameRecord) -> BoardSettings:

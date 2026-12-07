@@ -19,7 +19,7 @@ def verify_password(password: str, hashed: str) -> bool:
     return hasher.verify(password, hashed)
 
 
-def create_token(username: int) -> str:
+def create_token(username: str) -> str:
     exp = datetime.now(UTC) + TOKEN_LIFE
     return jwt.encode({"sub": username, "exp": exp}, SECRET_KEY, algorithm="HS256")
 
