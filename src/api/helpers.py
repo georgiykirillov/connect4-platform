@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,13 +20,25 @@ from engine.game import Game
 async def load_user(db: AsyncSession, username: str | None) -> User | None:
     if username is None:
         return None
+
     user = await db.scalar(select(User).where(User.username == username.lower()))
-    if user is None:
-        return None
+
     return user
 
 
-def get_user(user: User) -> UserOut | None:
+async def load_record(db: AsyncSession, game_id: int, lock: bool = False) -> GameRecord:
+    query = select(GameRecord).where(GameRecord.id == game_id)
+    if lock:
+        query = query.with_for_update()
+    record = await db.scalar(query)
+
+    if record is None:
+        raise HTTPException(status_code=404, detail="Игра не найдена.")
+
+    return record
+
+
+def get_user(user: User) -> UserOut:
     return UserOut(username=user.username)
 
 
@@ -90,28 +103,38 @@ async def load_list(db: AsyncSession, query: Select, limit: int, offset: int) ->
             query.order_by(GameRecord.creation_time.desc()).limit(limit).offset(offset)
         )
     ).all()
+
     return [get_summary(record) for record in records]
 
 
 def with_settings(query: Select, board_settings: BoardSettings) -> Select:
     if board_settings.width is not None:
         query = query.where(GameRecord.game_data["board"]["width"] == board_settings.width)
+
     if board_settings.height is not None:
         query = query.where(GameRecord.game_data["board"]["height"] == board_settings.height)
+
     if board_settings.modifiers is not None:
         query = query.where(GameRecord.game_data["board"]["modifiers"] == board_settings.modifiers)
+
     return query
 
 
 async def load_open(
-    db: AsyncSession, board_settings: BoardSettings, limit: int = 10, offset: int = 0
+    db: AsyncSession, board_settings: BoardSettings, limit: int, offset: int
 ) -> list[GameSummary]:
     query = with_settings(select(GameRecord).where(GameRecord.player2.is_(None)), board_settings)
+
     return await load_list(db, query, limit, offset)
 
 
 async def load_user_games(
-    db: AsyncSession, username: str, board_settings: BoardSettings, limit: int = 10, offset: int = 0
+    db: AsyncSession,
+    username: str,
+    board_settings: BoardSettings,
+    limit: int,
+    offset: int,
+    status: GameStatus | None,
 ) -> list[GameSummary]:
     query = with_settings(
         select(GameRecord).where(
@@ -119,4 +142,12 @@ async def load_user_games(
         ),
         board_settings,
     )
+
+    if status == GameStatus.WAITING:
+        query = query.where(GameRecord.player2.is_(None))
+    elif status == GameStatus.IN_PROGRESS:
+        query = query.where(GameRecord.player2.is_not(None), GameRecord.finished_time.is_(None))
+    elif status == GameStatus.FINISHED:
+        query = query.where(GameRecord.finished_time.is_not(None))
+
     return await load_list(db, query, limit, offset)

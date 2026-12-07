@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from db.db import Base, engine
 from web.auth import auth_router
 from web.tables import games_router, ws_router
+from web.users import users_router
 
 
 @asynccontextmanager
@@ -18,6 +19,7 @@ async def lifespan(app):
 
 app = FastAPI(title="Connect Four", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(users_router)
 app.include_router(games_router)
 app.include_router(ws_router)
 
