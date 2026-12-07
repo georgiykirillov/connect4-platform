@@ -19,14 +19,15 @@ def verify_password(password: str, hashed: str) -> bool:
     return hasher.verify(password, hashed)
 
 
-def create_token(user_id: int) -> str:
+def create_token(username: int) -> str:
     exp = datetime.now(UTC) + TOKEN_LIFE
-    return jwt.encode({"sub": str(user_id), "exp": exp}, SECRET_KEY, algorithm="HS256")
+    return jwt.encode({"sub": username, "exp": exp}, SECRET_KEY, algorithm="HS256")
 
 
-def decode_token(token: str) -> int | None:
+def decode_token(token: str) -> str | None:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-        return int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+    except jwt.PyJWTError:
         return None
+    username = payload.get("sub")
+    return username if isinstance(username, str) else None

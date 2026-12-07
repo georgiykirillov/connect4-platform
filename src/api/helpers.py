@@ -1,40 +1,58 @@
-from sqlalchemy import or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import (
+    BoardSettings,
     BoardState,
-    GameList,
     GameMeta,
     GameStateResponse,
     GameStatus,
     GameSummary,
+    MoveOut,
     PlayerOut,
+    UserOut,
 )
-from db.db import GameRecord, MoveRecord, User
+from db.db import GameRecord, User
 from engine.game import Game
 
 
-async def load_player(db: AsyncSession, player_id: int | None) -> PlayerOut | None:
-    if player_id is None:
+async def load_user(db: AsyncSession, username: str | None) -> UserOut | None:
+    if username is None:
         return None
-
-    user = await db.get(User, player_id)
+    user = await db.scalar(select(User).where(User.username == username.lower()))
     if user is None:
         return None
+    return UserOut(username=user.username)
 
-    return PlayerOut(id=player_id, username=user.username)
+
+def get_player(username: str | None) -> PlayerOut | None:
+    if username is None:
+        return None
+    return PlayerOut(username=username)
+
+
+async def load_player(db: AsyncSession, username: str | None) -> PlayerOut | None:
+    if username is None:
+        return None
+    user = await db.scalar(select(User).where(User.username == username.lower()))
+    if user is None:
+        return None
+    return PlayerOut(username=user.username)
+
+
+def get_settings(record: GameRecord) -> BoardSettings:
+    board = Game.from_dict(record.game_data).board
+    return BoardSettings(width=board.width, height=board.height, modifiers=board.modifiers)
 
 
 def get_board(record: GameRecord) -> BoardState:
     board = Game.from_dict(record.game_data).board
-    return BoardState(
-        width=board.width, height=board.height, modifiers=board.modifiers, cells=board.cells
-    )
+    return BoardState(**get_settings(record).model_dump(), cells=board.cells)
 
 
 def get_status(record: GameRecord) -> GameStatus:
     game = Game.from_dict(record.game_data)
-    if record.player2_id is None:
+    if record.player2 is None:
         return GameStatus.WAITING
     if game.finished:
         return GameStatus.FINISHED
@@ -51,50 +69,59 @@ def get_meta(record: GameRecord) -> GameMeta:
     )
 
 
-async def load_summary(db: AsyncSession, record: GameRecord) -> GameSummary:
+def get_summary(record: GameRecord) -> GameSummary:
     return GameSummary(
         game_id=record.id,
         game_meta=get_meta(record),
         board=get_board(record),
-        player1=await load_player(db, record.player1_id),
-        player2=await load_player(db, record.player2_id),
+        player1=get_player(record.player1),
+        player2=get_player(record.player2),
+        creation_time=record.creation_time,
+        finished_time=record.finished_time,
     )
 
 
-async def load_moves(db: AsyncSession, game_id: int) -> list[int]:
-    result = await db.scalars(
-        select(MoveRecord.column)
-        .where(MoveRecord.game_id == game_id)
-        .order_by(MoveRecord.move_number)
-    )
-    return list(result)
+def get_moves(record: GameRecord) -> list[MoveOut]:
+    return [MoveOut(**move) for move in record.moves]
 
 
-async def load_state(db: AsyncSession, record: GameRecord) -> GameStateResponse:
-    moves = await load_moves(db, record.id)
-    return GameStateResponse(**(await load_summary(db, record)).model_dump(), moves=moves)
+def get_state(record: GameRecord) -> GameStateResponse:
+    return GameStateResponse(**get_summary(record).model_dump(), moves=get_moves(record))
 
 
-async def load_list(db: AsyncSession, user_id: int) -> GameList:
-    waiting_records = (
+async def load_list(db: AsyncSession, query: Select, limit: int, offset: int) -> list[GameSummary]:
+    records = (
         await db.scalars(
-            select(GameRecord)
-            .where(GameRecord.player2_id.is_(None))
-            .order_by(GameRecord.creation_time.desc())
-            .limit(50)
+            query.order_by(GameRecord.creation_time.desc()).limit(limit).offset(offset)
         )
     ).all()
+    return [get_summary(record) for record in records]
 
-    my_records = (
-        await db.scalars(
-            select(GameRecord)
-            .where(or_(GameRecord.player1_id == user_id, GameRecord.player2_id == user_id))
-            .order_by(GameRecord.creation_time.desc())
-            .limit(50)
-        )
-    ).all()
 
-    return GameList(
-        waiting_games=[await load_summary(db, record) for record in waiting_records],
-        my_games=[await load_summary(db, record) for record in my_records],
+def with_settings(query: Select, board_settings: BoardSettings) -> Select:
+    if board_settings.width is not None:
+        query = query.where(GameRecord.game_data["board"]["width"] == board_settings.width)
+    if board_settings.height is not None:
+        query = query.where(GameRecord.game_data["board"]["height"] == board_settings.height)
+    if board_settings.modifiers is not None:
+        query = query.where(GameRecord.game_data["board"]["modifiers"] == board_settings.modifiers)
+    return query
+
+
+async def load_open(
+    db: AsyncSession, board_settings: BoardSettings, limit: int = 10, offset: int = 0
+) -> list[GameSummary]:
+    query = with_settings(select(GameRecord).where(GameRecord.player2.is_(None)), board_settings)
+    return await load_list(db, query, limit, offset)
+
+
+async def load_user_games(
+    db: AsyncSession, username: str, board_settings: BoardSettings, limit: int = 10, offset: int = 0
+) -> list[GameSummary]:
+    query = with_settings(
+        select(GameRecord).where(
+            or_(GameRecord.player1 == username, GameRecord.player2 == username)
+        ),
+        board_settings,
     )
+    return await load_list(db, query, limit, offset)

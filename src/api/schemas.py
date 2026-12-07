@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum
 from typing import Any, Literal
 
@@ -10,12 +11,10 @@ class Credentials(BaseModel):
 
 
 class UserOut(BaseModel):
-    id: int
     username: str
 
 
 class PlayerOut(BaseModel):
-    id: int
     username: str
 
 
@@ -23,10 +22,19 @@ class MoveRequest(BaseModel):
     column: int
 
 
-class BoardState(BaseModel):
-    width: int
-    height: int
-    modifiers: dict[str, Any]
+class MoveOut(BaseModel):
+    player: Literal[1, 2]
+    column: int
+    creation_time: datetime
+
+
+class BoardSettings(BaseModel):
+    width: int | None
+    height: int | None
+    modifiers: dict[str, Any] | None
+
+
+class BoardState(BoardSettings):
     cells: list[list[Literal[0, 1, 2]]]
 
 
@@ -49,12 +57,9 @@ class GameSummary(BaseModel):
     board: BoardState
     player1: PlayerOut | None
     player2: PlayerOut | None
+    creation_time: datetime
+    finished_time: datetime | None
 
 
 class GameStateResponse(GameSummary):
-    moves: list[int]
-
-
-class GameList(BaseModel):
-    waiting_games: list[GameSummary]
-    my_games: list[GameSummary]
+    moves: list[MoveOut]
