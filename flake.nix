@@ -8,17 +8,6 @@
 
 		flake-utils.url = "github:numtide/flake-utils";
 
-		pyproject-nix = {
-			url = "github:pyproject-nix/pyproject.nix";
-			inputs.nixpkgs.follows = "nixpkgs";
-		};
-
-		uv2nix = {
-			url = "github:pyproject-nix/uv2nix";
-			inputs.pyproject-nix.follows = "pyproject-nix";
-			inputs.nixpkgs.follows = "nixpkgs";
-		};
-
 	};
 
   	outputs = { self, nixpkgs, flake-utils }:
@@ -62,6 +51,7 @@
 			{
 
 				devShells.default = pkgs.mkShell {
+
 					packages = appDeps ++ [
 						pyPkgs.pytest
 						pyPkgs.ruff
@@ -69,8 +59,11 @@
 						pkgs.postgresql_18
 						pkgs.openssl
 					];
+
 					env.PYTHONPATH = "src";
+
 					shellHook = ''
+
 						if [ ! -f .env ]; then
 							cat <<EOF > .env
 							POSTGRES_USER=connect4
@@ -104,7 +97,9 @@
 						echo "hi there :)"
 						echo "read the README.md if you haven't yet"
 						echo "run: uvicorn web.app:app --reload"
+
 					'';
+
 				};
 
 				packages.dockerImage = pkgs.dockerTools.buildLayeredImage {
@@ -124,8 +119,8 @@
 					};
 				};
 
-			};
+			}
 
-		)
+		);
 
 }
