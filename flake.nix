@@ -17,7 +17,7 @@
 			let
 
 				pkgs = nixpkgs.legacyPackages.${system};
-				pyPkgs = pkgs.python315Packages;
+				pyPkgs = pkgs.python314Packages;
 
 				appDeps = with pyPkgs; [
 					fastapi
@@ -42,7 +42,7 @@
 
 					dependencies = appDeps;
 
-					pythonImportsCheck = [ "web" "db" "api" "engine" ];
+					pythonImportsCheck = [ "web" "api" "engine" ];
 
 				};
 
@@ -56,7 +56,7 @@
 						pyPkgs.pytest
 						pyPkgs.ruff
 						pyPkgs.mypy
-						pkgs.postgresql_18
+						pkgs.postgresql_17
 						pkgs.openssl
 					];
 
@@ -65,16 +65,29 @@
 					shellHook = ''
 
 						if [ ! -f .env ]; then
-							cat <<EOF > .env
-							POSTGRES_USER=connect4
-							POSTGRES_PASSWORD=CHANGEME
-							POSTGRES_DB=connect4
-							POSTGRES_HOST=127.0.0.1
-							POSTGRES_PORT=5432
-							DATABASE_URL=postgresql+asyncpg://''${POSTGRES_USER}:''${POSTGRES_PASSWORD}@''${POSTGRES_HOST}:''${POSTGRES_PORT}/''${POSTGRES_DB}
-							SECRET_KEY=$(openssl rand -hex 32)
-							COOKIE_SECURE=0
+
+							echo ".env is missing!"
+
+							cat <<- EOF > .env
+								POSTGRES_USER=connect4
+								POSTGRES_PASSWORD=CHANGEME
+								POSTGRES_DB=connect4
+								POSTGRES_HOST=127.0.0.1
+								POSTGRES_PORT=5433
+								SECRET_KEY=$(openssl rand -hex 32)
+								COOKIE_SECURE=0
 							EOF
+
+							set -a
+							source .env
+							set +a
+
+							cat <<- EOF >> .env
+								DATABASE_URL=postgresql+asyncpg://''${POSTGRES_USER}:''${POSTGRES_PASSWORD}@''${POSTGRES_HOST}:''${POSTGRES_PORT}/''${POSTGRES_DB}
+							EOF
+
+							echo "set up .env, change POSTGRES_PASSWORD!"
+
 						fi
 
 						set -a
