@@ -29,9 +29,9 @@ class MoveOut(BaseModel):
 
 
 class BoardSettings(BaseModel):
-    width: int | None
-    height: int | None
-    modifiers: dict[str, Any] | None
+    width: int | None = None
+    height: int | None = None
+    modifiers: dict[str, Any] | None = None
 
 
 class BoardState(BoardSettings):

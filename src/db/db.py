@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import JSON, DateTime, ForeignKey, String, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -31,9 +32,13 @@ class GameRecord(Base):
     __tablename__ = "games"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    player1: Mapped[str] = mapped_column(ForeignKey("users.username"), index=True)
-    player2: Mapped[str | None] = mapped_column(ForeignKey("users.username"), index=True)
-    game_data: Mapped[dict] = mapped_column(JSON)
+    player1: Mapped[str] = mapped_column(
+        ForeignKey("users.username", onupdate="CASCADE"), index=True
+    )
+    player2: Mapped[str | None] = mapped_column(
+        ForeignKey("users.username", onupdate="CASCADE"), index=True
+    )
+    game_data: Mapped[dict] = mapped_column(JSONB)
     moves: Mapped[list[dict]] = mapped_column(JSON)
     creation_time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

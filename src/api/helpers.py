@@ -109,13 +109,16 @@ async def load_list(db: AsyncSession, query: Select, limit: int, offset: int) ->
 
 def with_settings(query: Select, board_settings: BoardSettings) -> Select:
     if board_settings.width is not None:
-        query = query.where(GameRecord.game_data["board"]["width"] == board_settings.width)
+        query = query.where(GameRecord.game_data["board"].contains({"width": board_settings.width}))
 
     if board_settings.height is not None:
-        query = query.where(GameRecord.game_data["board"]["height"] == board_settings.height)
+        query = query.where(
+            GameRecord.game_data["board"].contains({"height": board_settings.height})
+        )
 
     if board_settings.modifiers is not None:
-        query = query.where(GameRecord.game_data["board"]["modifiers"] == board_settings.modifiers)
+        for key, value in board_settings.modifiers.items():
+            query = query.where(GameRecord.game_data["board"]["modifiers"].contains({key: value}))
 
     return query
 
