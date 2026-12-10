@@ -17,6 +17,7 @@
 			let
 
 				pkgs = nixpkgs.legacyPackages.${system};
+				python = pkgs.python314;
 				pyPkgs = pkgs.python314Packages;
 
 				appDeps = with pyPkgs; [
@@ -30,7 +31,7 @@
 					pyjwt
 				];
 
-				connect4App = pyPkgs.buildPythonApplication {
+				connect4App = pyPkgs.buildPythonPackage {
 
 					pname = "connect4-platform";
 					version = "0.1.0";
@@ -46,6 +47,8 @@
 
 				};
 
+				pythonEnv = python.withPackages (ps: appDeps ++ [ connect4App ]);
+
 			in
 
 			{
@@ -60,68 +63,22 @@
 						pkgs.openssl
 					];
 
-					env.PYTHONPATH = "src";
+					env = {
+						PYTHONPATH = "src";
+						COOKIE_SECURE = 0;
+					};
 
-					shellHook = ''
-
-						if [ ! -f .env ]; then
-
-							echo ".env is missing!"
-
-							cat <<- EOF > .env
-								POSTGRES_USER=connect4
-								POSTGRES_PASSWORD=CHANGEME
-								POSTGRES_DB=connect4
-								POSTGRES_HOST=127.0.0.1
-								POSTGRES_PORT=5433
-								SECRET_KEY=$(openssl rand -hex 32)
-								COOKIE_SECURE=0
-							EOF
-
-							set -a
-							source .env
-							set +a
-
-							cat <<- EOF >> .env
-								DATABASE_URL=postgresql+asyncpg://''${POSTGRES_USER}:''${POSTGRES_PASSWORD}@''${POSTGRES_HOST}:''${POSTGRES_PORT}/''${POSTGRES_DB}
-							EOF
-
-							echo "set up .env, change POSTGRES_PASSWORD!"
-
-						fi
-
-						set -a
-						source .env
-						set +a
-
-						if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-							if [ -f docker-compose.yml ]; then
-								docker compose up -d
-							else
-								echo "docker-compose.yml is missing!"
-							fi
-						else
-							echo "docker isn't running!"
-							echo "install and start docker"
-							echo "then run: docker compose up -d"
-							echo "to start postgres"
-						fi
-
-						echo "hi there :)"
-						echo "read the README.md if you haven't yet"
-						echo "run: uvicorn web.app:app --reload"
-
-					'';
+					shellHook = builtins.readFile ./dev-shell.sh;
 
 				};
 
 				packages.dockerImage = pkgs.dockerTools.buildLayeredImage {
 					name = "connect4-docker";
 					tag = "latest";
-					contents = [ connect4App ];
+					contents = [ pythonEnv ];
 					config = {
 						Cmd = [
-							"${connect4App}/bin/uvicorn"
+							"${pythonEnv}/bin/uvicorn"
 							"web.app:app"
 							"--host" "0.0.0.0"
 							"--port" "8000"
