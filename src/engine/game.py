@@ -7,6 +7,9 @@ class Game:
     def __init__(self, width: int = 7, height: int = 6, modifiers: dict | None = None) -> None:
         if modifiers is None:
             modifiers = {}
+        if width < 4 or height < 4:
+            raise ValueError("Board dimensions must be at least 4.")
+
         self.board = Board(width, height, modifiers)
         self.current_player: Literal[1, 2] = 1
         self.finished: bool = False
@@ -30,10 +33,11 @@ class Game:
         if self.draw_offer not in (0, self.current_player):
             self.draw_offer = 0
 
-        if self.current_player == 1:
-            self.current_player = 2
-        else:
-            self.current_player = 1
+        if not self.finished:
+            if self.current_player == 1:
+                self.current_player = 2
+            else:
+                self.current_player = 1
 
         return True
 

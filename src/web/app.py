@@ -1,8 +1,7 @@
-import os
 from contextlib import asynccontextmanager
-from typing import Annotated
+from pathlib import Path
 
-from fastapi import FastAPI, Path, Query
+from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from db.db import Base, engine
@@ -10,20 +9,13 @@ from web.auth import auth_router
 from web.tables import games_router, ws_router
 from web.users import users_router
 
-ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:8000").split(",")
-COOKIE_NAME = "session"
-COOKIE_SECURE = os.getenv("COOKIE_SECURE", "1") == "1"
-
-Limit = Annotated[int, Query(ge=1, le=50)]
-Offset = Annotated[int, Query(ge=0)]
-Username = Annotated[str, Path(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")]
-
 
 @asynccontextmanager
 async def lifespan(app):
     async with engine.begin() as con:
         await con.run_sync(Base.metadata.create_all)
     yield
+    await engine.dispose()
 
 
 app = FastAPI(title="Connect Four", lifespan=lifespan)

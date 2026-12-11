@@ -61,15 +61,17 @@
 
 				devShells.default = pkgs.mkShell {
 
-					packages = python.withPackages (ps:
-						appDeps ++ [
-							ps.pytest
-							ps.ruff
-							ps.mypy
-							pkgs.postgresql_17
-							pkgs.openssl
-						]
-					);
+					packages = [
+						(python.withPackages (ps:
+							appDeps ++ [
+								ps.pytest
+								ps.ruff
+								ps.mypy
+							]
+						))
+						pkgs.postgresql_17
+						pkgs.openssl
+					];
 
 					env = {
 						PYTHONPATH = "src";

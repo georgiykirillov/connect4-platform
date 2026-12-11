@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
 
 from api.helpers import get_user, load_user
 from api.schemas import Credentials, UserOut
@@ -14,7 +15,7 @@ from db.security import (
     hash_password,
     verify_password,
 )
-from web.app import COOKIE_NAME, COOKIE_SECURE
+from web.config import COOKIE_NAME, COOKIE_SECURE
 
 auth_router = APIRouter(prefix="/api/auth")
 
@@ -51,7 +52,8 @@ async def register(
     creds: Credentials,
     response: Response,
 ):
-    user = User(username=creds.username.lower(), password_hash=hash_password(creds.password))
+    password_hash = await run_in_threadpool(hash_password, creds.password)
+    user = User(username=creds.username.lower(), password_hash=password_hash)
     db.add(user)
 
     try:
@@ -71,7 +73,8 @@ async def login(
     response: Response,
 ):
     user = await load_user(db, creds.username)
-    password_correct = verify_password(creds.password, user.password_hash if user else DUMMY_HASH)
+    stored_hash = user.password_hash if user else DUMMY_HASH
+    password_correct = await run_in_threadpool(verify_password, creds.password, stored_hash)
 
     if user is None or not password_correct:
         raise HTTPException(status_code=401, detail="Неверный логин или пароль.")

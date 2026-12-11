@@ -1,7 +1,6 @@
 import json
-from typing import Annotated
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,10 +56,17 @@ def get_settings(record: GameRecord) -> BoardSettings:
 
 
 def parse_settings(
-    width: int | None = None, height: int | None = None, modifiers_str: str | None = None
+    width: int | None = None, height: int | None = None, modifiers: str | None = None
 ) -> BoardSettings:
-    modifiers = json.loads(modifiers_str) if modifiers_str is not None else None
-    return BoardSettings(width=width, height=height, modifiers=modifiers)
+    try:
+        modifiers_parsed = json.loads(modifiers) if modifiers is not None else None
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=422, detail="Неверный формат модификаторов.") from None
+
+    if modifiers_parsed is not None and not isinstance(modifiers_parsed, dict):
+        raise HTTPException(status_code=422, detail="Неверный формат модификаторов.")
+
+    return BoardSettings(width=width, height=height, modifiers=modifiers_parsed)
 
 
 def get_board(record: GameRecord) -> BoardState:
@@ -135,7 +141,7 @@ def with_settings(query: Select, board_settings: BoardSettings) -> Select:
 
 async def load_open(
     db: AsyncSession,
-    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
+    board_settings: BoardSettings,
     limit: int,
     offset: int,
 ) -> list[GameSummary]:
@@ -147,7 +153,7 @@ async def load_open(
 async def load_user_games(
     db: AsyncSession,
     username: str,
-    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
+    board_settings: BoardSettings,
     limit: int,
     offset: int,
     status: GameStatus | None,

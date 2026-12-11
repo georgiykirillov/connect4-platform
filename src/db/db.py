@@ -1,5 +1,4 @@
 import os
-from collections.abc import AsyncGenerator
 from datetime import datetime
 from typing import Annotated
 
@@ -46,7 +45,7 @@ class GameRecord(Base):
     finished_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db():
     async with SessionLocal() as session:
         yield session
 

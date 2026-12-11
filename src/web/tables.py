@@ -10,13 +10,14 @@ from api.helpers import (
     get_status,
     load_open,
     load_record,
+    parse_settings,
 )
 from api.schemas import BoardSettings, GameStateResponse, GameStatus, GameSummary, MoveRequest
 from db.db import DB, GameRecord, SessionLocal, User
 from db.security import decode_token
 from engine.game import Game
-from web.app import ALLOWED_ORIGINS, COOKIE_NAME, Limit, Offset
 from web.auth import CurrentUser
+from web.config import ALLOWED_ORIGINS, COOKIE_NAME, Limit, Offset
 
 games_router = APIRouter(prefix="/api/games")
 ws_router = APIRouter(prefix="/ws")
@@ -69,6 +70,16 @@ async def broadcast(game_id: int, state: GameStateResponse) -> None:
             connections.get(game_id, set()).discard(websocket)
 
 
+async def broadcast_delete(game_id: int) -> None:
+    payload = {"type": "delete"}
+    for websocket in list(connections.get(game_id, set())):
+        try:
+            await websocket.send_json(payload)
+            await websocket.close(code=4004)
+        except Exception:
+            connections.get(game_id, set()).discard(websocket)
+
+
 async def save_state(db: AsyncSession, record: GameRecord, game: Game) -> GameStateResponse:
     record.game_data = game.to_dict()
     if game.finished:
@@ -101,7 +112,7 @@ async def create_game(db: DB, user: CurrentUser):
 @games_router.get("", response_model=list[GameSummary])
 async def list_games(
     db: DB,
-    board_settings: Annotated[BoardSettings, Depends()],
+    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
     limit: Limit = 10,
     offset: Offset = 0,
 ):
@@ -199,6 +210,7 @@ async def cancel_game(db: DB, user: CurrentUser, game_id: int):
 
     await db.delete(record)
     await db.commit()
+    await broadcast_delete(game_id)
 
 
 @ws_router.websocket("/games/{game_id}")

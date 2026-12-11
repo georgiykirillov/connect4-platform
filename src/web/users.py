@@ -2,10 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from api.helpers import get_player, load_user, load_user_games
+from api.helpers import get_player, load_user, load_user_games, parse_settings
 from api.schemas import BoardSettings, GameStatus, GameSummary, PlayerOut
 from db.db import DB
-from web.app import Limit, Offset, Username
+from web.config import Limit, Offset, Username
 
 users_router = APIRouter(prefix="/api/users")
 
@@ -24,7 +24,7 @@ async def read_user(db: DB, username: Username):
 async def list_user_games(
     db: DB,
     username: Username,
-    board_settings: Annotated[BoardSettings, Depends()],
+    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
     limit: Limit = 10,
     offset: Offset = 0,
     status: GameStatus | None = None,
