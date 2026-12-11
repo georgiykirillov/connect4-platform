@@ -37,7 +37,13 @@
 					version = "0.1.0";
 					pyproject = true;
 
-					src = ./.;
+					src = pkgs.lib.fileset.toSource {
+						root = ./.;
+						fileset = pkgs.lib.fileset.unions [
+							./pyproject.toml
+							./src
+						];
+					};
 
 					build-system = [ pyPkgs.hatchling ];
 
@@ -55,13 +61,15 @@
 
 				devShells.default = pkgs.mkShell {
 
-					packages = appDeps ++ [
-						pyPkgs.pytest
-						pyPkgs.ruff
-						pyPkgs.mypy
-						pkgs.postgresql_17
-						pkgs.openssl
-					];
+					packages = python.withPackages (ps:
+						appDeps ++ [
+							ps.pytest
+							ps.ruff
+							ps.mypy
+							pkgs.postgresql_17
+							pkgs.openssl
+						]
+					);
 
 					env = {
 						PYTHONPATH = "src";
@@ -77,6 +85,8 @@
 					tag = "latest";
 					contents = [ pythonEnv ];
 					config = {
+						User = "65534:65534";
+						Env = [ "PYTHONUNBUFFERED=1" ];
 						Cmd = [
 							"${pythonEnv}/bin/uvicorn"
 							"web.app:app"

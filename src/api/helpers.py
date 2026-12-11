@@ -1,4 +1,7 @@
-from fastapi import HTTPException
+import json
+from typing import Annotated
+
+from fastapi import Depends, HTTPException
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +54,13 @@ def get_player(username: str | None) -> PlayerOut | None:
 def get_settings(record: GameRecord) -> BoardSettings:
     board = Game.from_dict(record.game_data).board
     return BoardSettings(width=board.width, height=board.height, modifiers=board.modifiers)
+
+
+def parse_settings(
+    width: int | None = None, height: int | None = None, modifiers_str: str | None = None
+) -> BoardSettings:
+    modifiers = json.loads(modifiers_str) if modifiers_str is not None else None
+    return BoardSettings(width=width, height=height, modifiers=modifiers)
 
 
 def get_board(record: GameRecord) -> BoardState:
@@ -124,7 +134,10 @@ def with_settings(query: Select, board_settings: BoardSettings) -> Select:
 
 
 async def load_open(
-    db: AsyncSession, board_settings: BoardSettings, limit: int, offset: int
+    db: AsyncSession,
+    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
+    limit: int,
+    offset: int,
 ) -> list[GameSummary]:
     query = with_settings(select(GameRecord).where(GameRecord.player2.is_(None)), board_settings)
 
@@ -134,7 +147,7 @@ async def load_open(
 async def load_user_games(
     db: AsyncSession,
     username: str,
-    board_settings: BoardSettings,
+    board_settings: Annotated[BoardSettings, Depends(parse_settings)],
     limit: int,
     offset: int,
     status: GameStatus | None,

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,15 +15,12 @@ from api.schemas import BoardSettings, GameStateResponse, GameStatus, GameSummar
 from db.db import DB, GameRecord, SessionLocal, User
 from db.security import decode_token
 from engine.game import Game
-from web.auth import COOKIE_NAME, CurrentUser
-
-ALLOWED_ORIGINS = {"http://localhost:8000"}
+from web.app import ALLOWED_ORIGINS, COOKIE_NAME, Limit, Offset
+from web.auth import CurrentUser
 
 games_router = APIRouter(prefix="/api/games")
 ws_router = APIRouter(prefix="/ws")
 
-Limit = Annotated[int, Query(ge=1, le=50)]
-Offset = Annotated[int, Query(ge=0)]
 
 connections: dict[int, set[WebSocket]] = {}
 
@@ -65,7 +62,7 @@ async def load_running(
 
 async def broadcast(game_id: int, state: GameStateResponse) -> None:
     payload = {"type": "state", "state": state.model_dump(mode="json")}
-    for websocket in connections.get(game_id, set()):
+    for websocket in list(connections.get(game_id, set())):
         try:
             await websocket.send_json(payload)
         except Exception:

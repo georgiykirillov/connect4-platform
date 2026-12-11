@@ -1,4 +1,3 @@
-import os
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
@@ -15,9 +14,7 @@ from db.security import (
     hash_password,
     verify_password,
 )
-
-COOKIE_NAME = "session"
-COOKIE_SECURE = os.getenv("COOKIE_SECURE", "1") == "1"
+from web.app import COOKIE_NAME, COOKIE_SECURE
 
 auth_router = APIRouter(prefix="/api/auth")
 

@@ -1,15 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException
 
 from api.helpers import get_player, load_user, load_user_games
 from api.schemas import BoardSettings, GameStatus, GameSummary, PlayerOut
 from db.db import DB
-from web.tables import Limit, Offset
+from web.app import Limit, Offset, Username
 
 users_router = APIRouter(prefix="/api/users")
-
-Username = Annotated[str, Path(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")]
 
 
 @users_router.get("/{username}", response_model=PlayerOut)

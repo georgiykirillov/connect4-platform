@@ -3,8 +3,8 @@ if [ ! -f .env ]; then
 	echo ".env is missing!"
 
 	cat <<- EOF > .env
-		POSTGRES_PASSWORD=CHANGEME
 		POSTGRES_USER=connect4
+		POSTGRES_PASSWORD=$(openssl rand -hex 16)
 		POSTGRES_DB=connect4
 		SECRET_KEY=$(openssl rand -hex 32)
 	EOF
@@ -14,7 +14,6 @@ if [ ! -f .env ]; then
 	EOF
 
 	echo "set up .env"
-	echo "change POSTGRES_PASSWORD and reload the shell!"
 
 fi
 
@@ -24,7 +23,7 @@ set +a
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
 	if [ -f docker-compose.yml ]; then
-		docker compose up -d --remove-orphans >/dev/null 2>&1
+		docker compose up -d --wait --remove-orphans >/dev/null 2>&1
 		trap "docker compose down >/dev/null 2>&1" EXIT
 	else
 		echo "docker-compose.yml is missing!"
